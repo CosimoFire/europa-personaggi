@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lo sai? Quanti sono i Paesi dell'Unione europea – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<style>
+  .r-title__2 { font-weight: 400; color: var(--ink-2); }
+  .quiz { margin: 8px 0 24px; padding: 18px 0 20px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-family: var(--sans); }
+  .quiz__name { font-family: var(--serif); font-weight: 700; font-size: clamp(22px, 5vw, 26px); margin: 0 0 12px; color: var(--ink); }
+  .quiz__opts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  @media (max-width: 520px) { .quiz__opts { grid-template-columns: repeat(3, 1fr); } }
+  .quiz button { font: 600 16px/1.2 var(--sans); color: var(--ink); background: var(--bg); border: 1px solid var(--grey-4); border-radius: 4px; padding: 12px 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .quiz button:hover:not(:disabled) { border-color: var(--blue); }
+  .quiz button:disabled { cursor: default; }
+  .quiz button.ok { border-color: var(--blue); box-shadow: inset 0 -3px 0 var(--blue); color: var(--blue); }
+  .quiz button.ko { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
+  .quiz__fb { font-size: 14px; margin: 12px 0 0; color: var(--ink); min-height: 1.4em; }
+  .quiz .link { border: 0; padding: 10px 0 0; color: var(--ink-2); text-decoration: underline; background: none; font-weight: 400; font-size: 14px; }
+  #chart.hidden { display: none; }
+  .r-chart text { font-family: var(--sans); }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Lo sai?<br><span class="r-title__2">Quanti sono i Paesi dell'Unione europea</span></h1>
+    <p class="r-sub">Risposte degli italiani alla domanda «Quanti sono attualmente i Paesi membri dell'Unione europea?», in %</p>
+  </header>
+
+  <section class="quiz" id="quiz" aria-live="polite">
+    <p class="quiz__name">Quanti sono oggi gli Stati membri dell'Ue?</p>
+    <div class="quiz__opts" id="opts"></div>
+    <p class="quiz__fb" id="fb"></p>
+  </section>
+
+  <figure class="r-chart hidden" id="chart">
+    <p class="r-chart__head">Come hanno risposto gli italiani</p>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: Censis</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt, GIUSTA = "27", mine = null;
+  R.loadCSV("../data/paesi-membri.csv").then(function (rows) {
+    var data = rows.map(function (r) { return { k: r["Risposta"], v: R.num(r["Quota"]) }; });
+    var right = data.find(function (d) { return d.k === GIUSTA; });
+    var wrong = d3.sum(data, function (d) { return d.k !== GIUSTA && d.k !== "Non sa" ? d.v : 0; });
+    var nonsa = data.find(function (d) { return d.k === "Non sa"; });
+    var host = document.getElementById("chart"), started = false;
+
+    function reveal() {
+      host.classList.remove("hidden");
+      if (!started) { started = true; draw(); }
+      else redraw();
+      R.scheduleHeight();
+    }
+
+    d3.select("#opts").selectAll("button").data(data).join("button").attr("type", "button")
+      .text(function (d) { return d.k; })
+      .on("click", function (ev, d) {
+        mine = d.k;
+        d3.select("#opts").selectAll("button").attr("disabled", true)
+          .classed("ok", function (x) { return x.k === GIUSTA; })
+          .classed("ko", function (x) { return x.k === mine && mine !== GIUSTA; });
+        d3.select("#fb").html(
+          (mine === GIUSTA ? "Esatto, sono 27. " : mine === "Non sa" ? "Sono 27. " : "No, sono 27. ") +
+          "Lo sa <b>un italiano su due</b> (" + fmt(right.v, 1) + "%): il " + fmt(wrong, 1) + "% sbaglia e il " + fmt(nonsa.v, 1) + "% non sa rispondere.");
+        d3.select("#skip").remove();
+        reveal();
+      });
+    d3.select("#quiz").append("button").attr("id", "skip").attr("class", "link").attr("type", "button")
+      .text("Vedi solo il risultato").on("click", function () { d3.select(this).remove(); reveal(); });
+
+    var redraw = function () {};
+    function draw() {
+      var tip = R.tooltip(host), clear = function () {};
+      R.dismissOutside(host, function () { tip.hide(); clear(); });
+      R.responsive(host, function (W, phase) {
+        var narrow = R.isNarrow(W);
+        var m = { top: 6, right: 52, bottom: 6, left: narrow ? 96 : 120 }, rowH = 40, bh = 24;
+        var iw = W - m.left - m.right, H = m.top + data.length * rowH + m.bottom;
+        var x = d3.scaleLinear().domain([0, d3.max(data, function (d) { return d.v; })]).range([0, iw]);
+        d3.select(host).select("svg").remove();
+        var svg = d3.select(host).append("svg").attr("width", W).attr("height", H).attr("role", "img")
+          .attr("aria-label", "Il " + fmt(right.v, 1) + "% degli italiani sa che i Paesi dell'Ue sono 27, il " + fmt(nonsa.v, 1) + "% non sa rispondere.");
+        svg.append("title").text("Quanti sono i Paesi membri dell'Ue secondo gli italiani");
+        var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+        var row = g.selectAll("g").data(data).join("g")
+          .attr("transform", function (d, i) { return "translate(0," + (i * rowH + (rowH - bh) / 2) + ")"; });
+        var lab = row.append("text").attr("class", "lab").attr("x", -10).attr("y", bh / 2).attr("dy", "0.35em").attr("text-anchor", "end")
+          .style("fill", "var(--ink)").style("font-size", "14px").style("font-variant-numeric", "tabular-nums");
+        var bar = row.append("path").style("fill", function (d) { return d.k === GIUSTA ? "var(--blue)" : d.k === "Non sa" ? "var(--grey-4)" : "var(--grey-3)"; });
+        R.enter(bar, phase,
+          function (s) { s.attr("d", function () { return R.barPathH(0, 0, 0, bh, 2); }); },
+          function (s) { if (s.attrTween) s.attrTween("d", function (d) { return function (t) { return R.barPathH(0, 0, x(d.v) * t, bh, 2); }; });
+                         else s.attr("d", function (d) { return R.barPathH(0, 0, x(d.v), bh, 2); }); });
+        var val = row.append("text").attr("x", function (d) { return x(d.v) + 6; }).attr("y", bh / 2).attr("dy", "0.35em")
+          .style("fill", "var(--ink)").style("font-size", "13px").style("font-variant-numeric", "tabular-nums")
+          .style("font-weight", function (d) { return d.k === GIUSTA ? 700 : 400; });
+        R.countUp(val, 0, function () { return ""; }, "static");
+        val.each(function (d) { R.countUp(d3.select(this), d.v, function (v) { return fmt(v, 1) + "%"; }, phase); });
+        redraw = function () {
+          lab.style("font-weight", function (d) { return d.k === GIUSTA || d.k === mine ? 700 : 400; })
+            .text(function (d) {
+              var t = d.k === "Non sa" ? "Non sa" : d.k + " Paesi";
+              return d.k === mine ? "Tu → " + t : t;
+            });
+        };
+        redraw();
+        row.append("rect").attr("x", -m.left).attr("y", -(rowH - bh) / 2).attr("width", W).attr("height", rowH).style("fill", "transparent")
+          .on("pointerenter pointerdown", function (ev, d) {
+            row.style("opacity", function (r) { return r === d ? 1 : 0.28; });
+            var p = d3.pointer(ev, host);
+            tip.show(R.tipHTML({ title: d.k === "Non sa" ? "Non sa" : d.k + " Paesi", value: fmt(d.v, 1) + "%", unit: "degli italiani",
+              note: d.k === GIUSTA ? "Risposta giusta" : d.k === "Non sa" ? null : "Risposta sbagliata" }), p[0], p[1]);
+          })
+          .on("pointerleave", function () { clear(); tip.hide(); });
+        clear = function () { row.style("opacity", 1); };
+      });
+    }
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>
