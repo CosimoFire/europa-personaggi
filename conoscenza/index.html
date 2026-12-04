@@ -12,7 +12,8 @@
 <script src="../assets/radar.js"></script>
 <style>
   .quiz { margin: 8px 0 28px; padding: 18px 0 20px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-family: var(--sans); }
-  .quiz__step { font-size: 17px; color: var(--ink); font-weight: 600; letter-spacing: .02em; display: flex; justify-content: space-between; gap: 12px; }
+  .quiz__kicker { display: inline-block; margin: 0 0 10px; padding: 6px 14px; background: var(--blue); color: #fff; font-family: var(--serif); font-weight: 700; font-size: clamp(24px, 5.5vw, 30px); line-height: 1.15; border-radius: 3px; }
+  .quiz__step { font-size: 15px; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; display: flex; justify-content: space-between; gap: 12px; }
   .quiz__name { font-family: var(--serif); font-weight: 700; font-size: clamp(24px, 5vw, 28px); margin: 6px 0 2px; color: var(--ink); }
   .quiz__q { font-size: 14px; color: var(--ink-2); margin: 0 0 12px; }
   .quiz__opts { display: grid; gap: 8px; }
@@ -68,7 +69,7 @@
 
   R.loadCSV("../data/conoscenza.csv").then(function (rows) {
     var data = rows.map(function (r) {
-      return { foto: "../foto/" + r["Personaggio"].split(" ").pop().toLowerCase().replace("gasperi","de-gasperi") + ".png", name: r["Personaggio"], role: r["Ruolo"], yes: R.num(r["Conosce"]), no: R.num(r["Non conosce"]) };
+      return { foto: "../foto/" + r["Personaggio"].split(" ").pop().toLowerCase().replace("gasperi","de-gasperi") + ".png?v=3", name: r["Personaggio"], role: r["Ruolo"], yes: R.num(r["Conosce"]), no: R.num(r["Non conosce"]) };
     }).sort(function (a, b) { return b.yes - a.yes; });
     var least = data[data.length - 1];
 
@@ -82,7 +83,8 @@
     function renderQ() {
       var d = order[i];
       Q.html("");
-      Q.append("div").attr("class", "quiz__step").html("<span>Mettiti alla prova · " + (i + 1) + " di " + order.length + "</span><span>Punteggio " + score + "</span>");
+      Q.append("p").attr("class", "quiz__kicker").text("Mettiti alla prova");
+      Q.append("div").attr("class", "quiz__step").html("<span>Domanda " + (i + 1) + " di " + order.length + "</span><span>Punteggio " + score + "</span>");
       var top = Q.append("div").attr("class", "quiz__top");
       top.append("img").attr("class", "quiz__img").attr("src", d.foto).attr("alt", "Chi è questo personaggio?");
       var tx = top.append("div");
